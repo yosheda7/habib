@@ -1277,12 +1277,14 @@
                 {room.status === "ended" && (
                   <div className="gsap-card border-2 border-[var(--ink)] bg-[var(--panel)] rounded-2xl p-4 sm:p-5 mb-4 shadow-md">
                     <h3 className="font-kufi text-xl font-bold mb-1">
-                      {room.result === "judge" ? `القاضي كشف ${keyword}!` : `${keyword} نجا!`}
+                      {room.result === "judge" ? `القاضي كشف ${keyword}!` : (activePlayersCount <= 2 && room.accusation_is_killer === false ? `${keyword} انتصر!` : `${keyword} نجا!`)}
                     </h3>
                     <p className="text-sm sm:text-base mb-2">
                       {room.result === "judge"
                         ? "القاضي والأبرياء كسبوا الجولة."
-                        : "عدّت كل الجولات من غير ما يتكشف، وهو اللي كسب."}
+                        : (activePlayersCount <= 2 && room.accusation_is_killer === false
+                          ? `مبروك للـ${keyword}! وصل لآخر لاعبين من غير ما يتكشف، فالأبرياء خسروا.`
+                          : "عدّت كل الجولات من غير ما يتكشف، وهو اللي كسب.")}
                     </p>
                     {revealData && (
                       <p className="text-sm bg-[var(--bg)] p-3 rounded-xl border border-[var(--line)]">
