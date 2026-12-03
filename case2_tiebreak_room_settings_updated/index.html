@@ -958,7 +958,7 @@
           : null;
       const coinFlipElapsed = room?.coinflip_started_at ? Math.max(0, (revealClock + timeOffset - new Date(room.coinflip_started_at).getTime()) / 1000) : 99;
       const leaderAssignedElapsed = room?.leader_assigned_at ? Math.max(0, (revealClock + timeOffset - new Date(room.leader_assigned_at).getTime()) / 1000) : 99;
-      const showCoinFlip = Boolean(room?.coinflip_started_at && coinFlipElapsed < 3.2);
+      const showCoinFlip = Boolean(room?.coinflip_started_at && coinFlipElapsed < 5.8);
       const showLeaderArrival = Boolean(room?.impeachment_status === "passed" && room?.leader_assigned_at && leaderAssignedElapsed < 5);
       const tiePlayers = (room?.tie_candidates || []).map((id) => players.find((p) => p.id === id)).filter(Boolean);
       const voteCounts = Object.fromEntries((voteSummary.counts || []).map((x) => [x.player_id, x.votes]));
@@ -1654,9 +1654,14 @@
               <div className="vote-panel">
                 <div className="text-sm text-slate-300 font-bold tracking-widest">كسر التعادل</div>
                 <h2 className="vote-title">القرعة تحسم القرار</h2>
-                <div className="coin-wrap"><div className="coin"><div className="coin-face">⚖</div><div className="coin-face coin-back">★</div></div></div>
-                <p className="text-slate-300 text-sm">النتيجة العشوائية اختارت</p>
-                <div className="text-2xl font-black text-amber-300 mt-2">{players.find((p) => p.id === room.coinflip_target)?.name || "الفائز"}</div>
+                {coinFlipElapsed < 2.8 ? (
+                  <div className="coin-wrap"><div className="coin"><div className="coin-face">⚖</div><div className="coin-face coin-back">★</div></div></div>
+                ) : (
+                  <div className="py-8">
+                    <p className="text-slate-300 text-sm">النتيجة العشوائية اختارت</p>
+                    <div className="text-3xl font-black text-amber-300 mt-3">{players.find((p) => p.id === room.coinflip_target)?.name || "الفائز"}</div>
+                  </div>
+                )}
               </div>
             </div>
           )}
