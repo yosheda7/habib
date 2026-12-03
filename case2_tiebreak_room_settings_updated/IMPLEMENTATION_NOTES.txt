@@ -1,0 +1,24 @@
+Case 2 - Host/Judge-only main timer, player-only voting timers, and tie-break delay flow
+Updated: 2026-12-03
+
+Behavior implemented:
+1. Main Round Timer (Judge/Host & Temp Leader only):
+   - In the lobby, the host configures seconds per player (15, 30, 45, 60, 90, 120, 180) via set_room_settings.
+   - Total round duration = active players x argument_seconds (rooms.round_duration_seconds).
+   - Lobby settings and total calculation are visible to the host only.
+   - During gameplay, the Main Round Timer is shown ONLY to the Host (isHost) and Temp Judge (isLeader). Regular players do NOT see the main timer.
+
+2. Player Voting after Impeachment:
+   - When the round starts under a Temp Judge, regular players see a 60-second countdown timer before voting opens.
+   - Once the 60 seconds finish, voting opens immediately for 60 seconds (1 minute) and closes/resolves automatically when all eligible players vote or when the 60-second voting window ends.
+   - Host and Temp Judge still see the Main Round Timer at the top; Temp Judge also sees the voting status/countdown inside the voting panel and can vote once open.
+
+3. Tie-Break Flow:
+   - If the first vote ties (2+ players tied for highest votes), a revote (vote_no = 2) starts restricted to tie_candidates.
+   - An extra countdown timer opens FIRST for 1 minute per tied player (cardinality(tie_candidates) x 60 seconds).
+   - After that extra timer finishes, the revote opens automatically for 60 seconds (1 minute) and auto-closes.
+   - If the revote still ends in a tie, the database picks a random winner from the tied players and plays the animated Coin Flip (3.2s) followed by the Accusation Reveal (3..2..1 + verdict).
+
+SQL Migration Required:
+- See supabase_migration_tiebreak_timers.sql (updates public.cast_vote and public.resolve_vote).
+- Apply in Supabase Dashboard SQL Editor if MCP write confirmation was auto-cancelled.
