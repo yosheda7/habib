@@ -135,10 +135,13 @@
       box-shadow: 0 10px 16px -6px rgba(35, 18, 4, 0.75);
       transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
     }
-    .polaroid-btn:hover .polaroid {
+    .polaroid-btn:hover:not(:disabled) .polaroid {
       transform: rotate(0deg) translateY(-6px) scale(1.05) !important;
       box-shadow: 0 16px 24px -8px rgba(35, 18, 4, 0.85);
     }
+    .polaroid-btn:disabled { cursor: not-allowed; opacity: .38; filter: grayscale(1); }
+    .polaroid-btn:disabled .polaroid { box-shadow: 0 4px 8px -5px rgba(35, 18, 4, .45); }
+    .polaroid-btn:disabled:hover .polaroid { transform: none !important; }
     .polaroid-btn.active .polaroid {
       outline: 3px solid var(--tape);
       outline-offset: 2px;
@@ -383,7 +386,7 @@
     }
 
     /* --- Detective Corkboard with GSAP SVG Strings --- */
-    function CaseCorkboard({ cases, selectedId, onSelect }) {
+    function CaseCorkboard({ cases, selectedId, playerCount, onSelect }) {
       const boardRef = useRef(null);
       const svgRef = useRef(null);
       const hasAnimatedRef = useRef(false);
@@ -469,7 +472,7 @@
         return () => window.removeEventListener("resize", onResize);
       }, [updateStrings]);
 
-      const currentCase = cases.find((x) => x.id === selectedId);
+      const currentCase = cases.find((x) => x.id === selectedId && Number(x.player_count) === Number(playerCount));
 
       return (
         <div className="gsap-card bg-[var(--panel)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 mb-4 shadow-sm">
@@ -479,16 +482,20 @@
           <div ref={boardRef} className="corkboard p-4 sm:p-5 my-2">
             <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 gap-x-3.5 gap-y-6">
               {cases.map((c, i) => {
-                const isSelected = c.id === selectedId;
+                const isAvailable = Number(c.player_count) === Number(playerCount);
+                const isSelected = c.id === selectedId && isAvailable;
                 const rot = rotations[i % rotations.length];
                 const noteBg = diffCode(c.difficulty) === "e" ? "bg-[#cfe9b4]" : diffCode(c.difficulty) === "h" ? "bg-[#f2b4b0]" : "bg-[#f7e27d]";
                 return (
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => onSelect(c.id)}
+                    disabled={!isAvailable}
+                    onClick={() => { if (isAvailable) onSelect(c.id); }}
                     aria-pressed={isSelected}
-                    className={`polaroid-btn relative block w-full text-center cursor-pointer focus:outline-none ${isSelected ? "active z-20" : "z-10"}`}
+                    aria-disabled={!isAvailable}
+                    title={!isAvailable ? `تحتاج ${c.player_count} لاعبين` : c.title}
+                    className={`polaroid-btn relative block w-full text-center focus:outline-none ${isSelected ? "active z-20" : "z-10"}`}
                   >
                     <i
                       className="pin-head"
@@ -818,7 +825,7 @@
         }
 
         const suspectCount = r.status === "lobby" ? pList.filter((p) => !p.out).length : pList.length;
-        sb.from("cases").select("*").eq("player_count", suspectCount).order("sort").then(({ data }) => {
+        sb.from("cases").select("*").order("sort").then(({ data }) => {
           if (data) setCases(data);
         });
 
@@ -1238,7 +1245,10 @@
                       <CaseCorkboard
                         cases={cases}
                         selectedId={room.case_id}
+                        playerCount={players.filter((p) => !p.out).length}
                         onSelect={async (newId) => {
+                          const chosenCase = cases.find((c) => c.id === newId);
+                          if (!chosenCase || Number(chosenCase.player_count) !== players.filter((p) => !p.out).length) return;
                           if (newId === room.case_id) return;
                           setRoom((prev) => ({ ...prev, case_id: newId }));
                           if (await rpcCall("set_case", { p_code: roomCode, p_case: newId })) {
