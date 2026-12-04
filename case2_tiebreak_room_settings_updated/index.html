@@ -815,7 +815,7 @@
           setVoteSummary({ counts: [], my_target: null, vote_count: 0, eligible_count: 0 });
         }
 
-        const suspectCount = pList.filter((p) => !p.out).length;
+        const suspectCount = r.status === "lobby" ? pList.filter((p) => !p.out).length : pList.length;
         sb.from("cases").select("*").eq("player_count", suspectCount).order("sort").then(({ data }) => {
           if (data) setCases(data);
         });
