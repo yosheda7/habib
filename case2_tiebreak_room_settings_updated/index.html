@@ -1377,7 +1377,8 @@
                   {rankedPlayers.map((pl, idx) => {
                     const pPts = getPoints(pl.user_id);
                     const statusParts = [];
-                    if (pl.char_name) statusParts.push(`الشخصية: ${pl.char_name} (${pl.char_rel})`);
+                    if (pl.char_name && room.acting_judge !== pl.user_id) statusParts.push(`الشخصية: ${pl.char_name} (${pl.char_rel})`);
+                    if (room.acting_judge === pl.user_id) statusParts.push("القاضي المؤقت");
                     if (pl.out) statusParts.push("خرج من اللعبة");
                     if (room.temp_judge === pl.user_id) statusParts.push("القائد الحالي");
                     if (room.vote_status === "voting" && room.tie_candidates?.includes(pl.id)) statusParts.push("متعادل في التصويت");
@@ -1408,9 +1409,9 @@
                         </div>
 
                         {/* Host Actions for Player */}
-                        {(isHost || (me && !me.out && room.status === "playing" && room.vote_status === "voting")) && (
+                        {(isHost || isActingJudge || (me && !me.out && room.status === "playing" && room.vote_status === "voting")) && (
                           <div className="col-span-full flex flex-wrap gap-2 mt-1">
-                            {isJudge && room.status === "playing" && room.round > room.judged && !pl.out && (
+                            {isJudge && room.status === "playing" && room.round > room.judged && !pl.out && room.acting_judge !== pl.user_id && (
                               <ActionButton
                                 variant="sm"
                                 onClick={async () => {
@@ -1423,7 +1424,7 @@
                                 اتهم
                               </ActionButton>
                             )}
-                            {me && !me.out && room.status === "playing" && room.vote_status === "voting" && voteOpen && !pl.out && (!(room.tie_candidates?.length > 0) || room.tie_candidates.includes(pl.id)) && (
+                            {me && !me.out && room.status === "playing" && room.vote_status === "voting" && voteOpen && !pl.out && room.acting_judge !== pl.user_id && (!(room.tie_candidates?.length > 0) || room.tie_candidates.includes(pl.id)) && (
                               <ActionButton
                                 variant="sm"
                                 disabled={Boolean(voteSummary.my_target)}
