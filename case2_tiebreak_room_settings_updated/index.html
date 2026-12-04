@@ -408,16 +408,23 @@
           return [r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top];
         });
 
-        const selIdx = cases.findIndex((c) => c.id === selectedId);
+        // Connect only cases that match the current player count.
+        // The board stays clean until at least two matching cases are available.
+        const eligible = cases
+          .map((c, i) => ({ c, i }))
+          .filter(({ c }) => Number(c.player_count) === Number(playerCount))
+          .map(({ i }) => i);
+        const selIdx = cases.findIndex((c) => c.id === selectedId && Number(c.player_count) === Number(playerCount));
         const segs = [];
-        for (let i = 0; i < points.length - 1; i++) segs.push([i, i + 1]);
-        for (let i = 0; i + 4 < points.length; i++) segs.push([i, i + 4]);
+        for (let j = 0; j < eligible.length - 1; j++) {
+          segs.push([eligible[j], eligible[j + 1]]);
+        }
         if (selIdx >= 0) {
-          for (let i = 0; i < points.length; i++) {
-            if (i !== selIdx && Math.abs(i - selIdx) > 1 && Math.abs(i - selIdx) !== 4) {
+          eligible.forEach((i) => {
+            if (i !== selIdx && !segs.some(([a, b]) => (a === selIdx && b === i) || (a === i && b === selIdx))) {
               segs.push([selIdx, i]);
             }
-          }
+          });
         }
 
         svg.setAttribute("viewBox", `0 0 ${br.width} ${br.height}`);
@@ -444,7 +451,7 @@
             { strokeDashoffset: 0, duration: 0.85, ease: "power2.out", stagger: 0.03, delay: 0.3 }
           );
         }
-      }, [cases, selectedId]);
+      }, [cases, selectedId, playerCount]);
 
       useLayoutEffect(() => {
         if (!boardRef.current) return;
