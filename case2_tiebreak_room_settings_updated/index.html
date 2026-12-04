@@ -393,10 +393,16 @@
 
       const pinColors = ["var(--bad)", "var(--tape)", "var(--ok)", "var(--ink)"];
       const rotations = [-2.4, 1.6, -1, 2.2, -1.8, 1.2, -2, 1.8, -1.2];
-      const visibleCases = useMemo(
-        () => cases.filter((c) => Number(c.player_count) === Number(playerCount)),
-        [cases, playerCount]
-      );
+      // Show a case only when its required player count exactly matches
+      // the current number of active players in the room.
+      const visibleCases = useMemo(() => {
+        const activeCount = Number(playerCount);
+        if (!Number.isFinite(activeCount) || activeCount <= 0) return [];
+        return cases.filter((c) => {
+          const requiredCount = Number.parseInt(String(c.player_count ?? "").trim(), 10);
+          return Number.isFinite(requiredCount) && requiredCount === activeCount;
+        });
+      }, [cases, playerCount]);
 
       const updateStrings = useCallback((animateDraw = false) => {
         const board = boardRef.current;
@@ -461,7 +467,7 @@
         } else {
           requestAnimationFrame(() => updateStrings(false));
         }
-      }, [cases, selectedId, updateStrings]);
+      }, [visibleCases, selectedId, updateStrings]);
 
       useEffect(() => {
         const onResize = () => updateStrings(false);
@@ -1239,10 +1245,10 @@
                       <CaseCorkboard
                         cases={cases}
                         selectedId={room.case_id}
-                        playerCount={players.filter((p) => !p.out).length}
+                        playerCount={activePlayersCount}
                         onSelect={async (newId) => {
                           const chosenCase = cases.find((c) => c.id === newId);
-                          if (!chosenCase || Number(chosenCase.player_count) !== players.filter((p) => !p.out).length) return;
+                          if (!chosenCase || Number.parseInt(String(chosenCase.player_count ?? "").trim(), 10) !== activePlayersCount) return;
                           if (newId === room.case_id) return;
                           setRoom((prev) => ({ ...prev, case_id: newId }));
                           if (await rpcCall("set_case", { p_code: roomCode, p_case: newId })) {
