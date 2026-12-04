@@ -936,6 +936,7 @@
       const roomPaused = Boolean(room?.pause_until && new Date(room.pause_until).getTime() > revealClock + timeOffset);
       const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !roomPaused);
       const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
+      const gameClockNow = roomPaused && room?.pause_started_at ? new Date(room.pause_started_at).getTime() + timeOffset : revealClock + timeOffset;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
       const roundDuration = Math.max(1, Number(room?.round_duration_seconds || (activePlayersCount * Number(room?.argument_seconds || 60))));
       const isVotingActive = Boolean(room?.status === "playing" && room?.temp_judge && room?.vote_status === "voting" && room?.vote_started_at);
@@ -943,7 +944,7 @@
       const preVoteWaitDuration = room?.vote_no >= 2 ? tieCount * 60 : 60;
       const voteWindowDuration = 60;
       const voteElapsed = isVotingActive
-        ? Math.max(0, (revealClock + timeOffset - new Date(room.vote_started_at).getTime()) / 1000)
+        ? Math.max(0, (gameClockNow - new Date(room.vote_started_at).getTime()) / 1000)
         : 0;
       const voteOpen = Boolean(isVotingActive && voteElapsed >= preVoteWaitDuration);
       const preVoteRemaining = isVotingActive ? Math.max(0, preVoteWaitDuration - Math.floor(voteElapsed)) : 0;
@@ -964,14 +965,14 @@
                   : { startedAt: room.vote_started_at, duration: 60, title: "العد التنازلي لفتح التصويت", message: "انتهت الدقيقة. التصويت هيفتح الآن!" })
               : { startedAt: voteOpenAt, duration: voteWindowDuration, title: room.vote_no >= 2 ? "وقت إعادة التصويت (يُغلق تلقائيًا)" : "وقت التصويت (يُغلق تلقائيًا)", message: "انتهى وقت التصويت." })
           : null;
-      const coinFlipElapsed = room?.coinflip_started_at ? Math.max(0, (revealClock + timeOffset - new Date(room.coinflip_started_at).getTime()) / 1000) : 99;
-      const leaderAssignedElapsed = room?.leader_assigned_at ? Math.max(0, (revealClock + timeOffset - new Date(room.leader_assigned_at).getTime()) / 1000) : 99;
+      const coinFlipElapsed = room?.coinflip_started_at ? Math.max(0, (gameClockNow - new Date(room.coinflip_started_at).getTime()) / 1000) : 99;
+      const leaderAssignedElapsed = room?.leader_assigned_at ? Math.max(0, (gameClockNow - new Date(room.leader_assigned_at).getTime()) / 1000) : 99;
       const showCoinFlip = Boolean(room?.coinflip_started_at && coinFlipElapsed < 5.8);
       const showLeaderArrival = Boolean(room?.impeachment_status === "passed" && room?.leader_assigned_at && leaderAssignedElapsed < 5);
       const tiePlayers = (room?.tie_candidates || []).map((id) => players.find((p) => p.id === id)).filter(Boolean);
       const voteCounts = Object.fromEntries((voteSummary.counts || []).map((x) => [x.player_id, x.votes]));
       const accusationElapsed = room?.accusation_started_at
-        ? (revealClock + timeOffset - new Date(room.accusation_started_at).getTime()) / 1000
+        ? (gameClockNow - new Date(room.accusation_started_at).getTime()) / 1000
         : 6;
       const showAccusationReveal = Boolean(room?.accusation_started_at && accusationElapsed >= 0 && accusationElapsed < 6 && !showCoinFlip);
       const accusationCountdown = Math.max(1, 3 - Math.floor(Math.min(2.999, Math.max(0, accusationElapsed))));
