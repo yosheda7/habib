@@ -1104,6 +1104,11 @@
                     onClick={async () => {
                       const k = codeInput.trim().toUpperCase();
                       if (k.length < 4 || !nameInput.trim()) return showToast("اكتب اسمك وكود الغرفة.");
+                      const { data: alreadyInside, error: touchError } = await sb.rpc("touch_room", { p_code: k });
+                      if (!touchError && alreadyInside === true) {
+                        enterRoom(k);
+                        return;
+                      }
                       if (await rpcCall("join_room", { p_code: k, p_name: nameInput })) enterRoom(k);
                     }}
                   >
@@ -1133,6 +1138,11 @@
                     variant="primary"
                     onClick={async () => {
                       if (!nameInput.trim()) return showToast("اكتب اسمك الأول.");
+                      const { data: alreadyInside, error: touchError } = await sb.rpc("touch_room", { p_code: roomCode });
+                      if (!touchError && alreadyInside === true) {
+                        enterRoom(roomCode);
+                        return;
+                      }
                       if (await rpcCall("join_room", { p_code: roomCode, p_name: nameInput })) enterRoom(roomCode);
                     }}
                   >
