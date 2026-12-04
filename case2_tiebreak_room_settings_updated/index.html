@@ -933,8 +933,8 @@
       const me = players.find((p) => p.user_id === user?.id);
       const keyword = room?.kind === "missing" ? "المسؤول عن الاختفاء" : "القاتل";
       const calcAge = (t) => Date.now() + timeOffset - new Date(t).getTime();
-      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000);
       const roomPaused = Boolean(room?.pause_until && new Date(room.pause_until).getTime() > revealClock + timeOffset);
+      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !roomPaused);
       const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
       const roundDuration = Math.max(1, Number(room?.round_duration_seconds || (activePlayersCount * Number(room?.argument_seconds || 60))));
