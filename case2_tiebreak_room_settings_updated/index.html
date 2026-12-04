@@ -604,18 +604,19 @@
     }
 
     /* --- Single Stage Countdown Ring --- */
-    function RoundTimer({ startedAt, duration = 180, timeOffset, title, expiredMessage = "الوقت انتهى." }) {
+    function RoundTimer({ startedAt, duration = 180, timeOffset, title, pausedAt = null, expiredMessage = "الوقت انتهى." }) {
       const [rem, setRem] = useState(duration);
 
       useEffect(() => {
         const calc = () => {
-          const elapsed = Math.floor((Date.now() + timeOffset - new Date(startedAt).getTime()) / 1000);
+          const effectiveNow = pausedAt ? new Date(pausedAt).getTime() + timeOffset : Date.now() + timeOffset;
+          const elapsed = Math.floor((effectiveNow - new Date(startedAt).getTime()) / 1000);
           setRem(Math.max(duration - elapsed, 0));
         };
         calc();
         const id = setInterval(calc, 250);
         return () => clearInterval(id);
-      }, [startedAt, duration, timeOffset]);
+      }, [startedAt, duration, timeOffset, pausedAt]);
 
       const pct = Math.max(0, Math.min(100, rem / duration * 100));
       const isWarn = rem <= Math.min(30, duration / 6);
@@ -656,6 +657,7 @@
       const [impeachmentSummary, setImpeachmentSummary] = useState({ yes: 0, no: 0, eligible: 0, my_vote: null });
       const [voteSummary, setVoteSummary] = useState({ counts: [], my_target: null, vote_count: 0, eligible_count: 0 });
       const [cases, setCases] = useState([]);
+      const [hostDisconnect, setHostDisconnect] = useState(null);
       const [clues, setClues] = useState([]);
       const [card, setCard] = useState(null);
       const [revealData, setRevealData] = useState(null);
@@ -664,7 +666,7 @@
       const [revealClock, setRevealClock] = useState(Date.now());
 
       useEffect(() => {
-        const hasTimedStage = room?.accusation_started_at || room?.vote_started_at || room?.impeachment_started_at || room?.leader_assigned_at || room?.coinflip_started_at;
+        const hasTimedStage = room?.accusation_started_at || room?.vote_started_at || room?.impeachment_started_at || room?.leader_assigned_at || room?.coinflip_started_at || room?.pause_until;
         if (!hasTimedStage) return;
         const tick = () => setRevealClock(Date.now());
         tick();
@@ -793,6 +795,12 @@
         const pList = pp.data || [];
         setPlayers(pList);
         setScores(ss.data || []);
+        if (r.status === "playing") {
+          const { data: hd } = await sb.from("room_disconnects").select("disconnected_at,role").eq("room_code", c).eq("user_id", r.host).maybeSingle();
+          setHostDisconnect(hd || null);
+        } else {
+          setHostDisconnect(null);
+        }
 
         if (r.impeachment_status === "pending") {
           const { data: imp } = await sb.rpc("get_impeachment_summary", { p_code: c });
@@ -807,13 +815,9 @@
           setVoteSummary({ counts: [], my_target: null, vote_count: 0, eligible_count: 0 });
         }
 
-        setCases((prev) => {
-          if (!prev.length) {
-            sb.from("cases").select("*").order("sort").then(({ data }) => {
-              if (data) setCases(data);
-            });
-          }
-          return prev;
+        const suspectCount = pList.filter((p) => !p.out).length;
+        sb.from("cases").select("*").eq("player_count", suspectCount).order("sort").then(({ data }) => {
+          if (data) setCases(data);
         });
 
         if (r.status !== "lobby") {
@@ -824,7 +828,8 @@
         const isHostUser = r.host === user.id;
         const myPlayer = pList.find((p) => p.user_id === user.id);
 
-        if (!isHostUser && myPlayer && r.status !== "lobby" && myPlayer.char_name) {
+        if (r.acting_judge === user.id) setCard(null);
+        if (!isHostUser && r.acting_judge !== user.id && myPlayer && r.status !== "lobby" && myPlayer.char_name) {
           setCard((prevCard) => {
             if (!prevCard || prevCard.name !== myPlayer.char_name) {
               sb.from("player_secrets").select("card").eq("player_id", myPlayer.id).maybeSingle().then(({ data: s }) => {
@@ -919,15 +924,18 @@
         store.set("mq_name", val);
       };
 
-      const isHost = room && user && room.host === user.id;
-      const isJudge = Boolean(isHost && room?.impeachment_status !== "passed");
+      const isHost = Boolean(room && user && room.host === user.id);
+      const isActingJudge = Boolean(room?.acting_judge && room.acting_judge === user?.id);
+      const isJudge = Boolean((isHost || isActingJudge) && room?.impeachment_status !== "passed");
       const isLeader = Boolean(room?.temp_judge && room.temp_judge === user?.id);
       const canLead = Boolean(isJudge || isLeader);
-      const canSeeMainTimer = Boolean(isHost || isLeader);
+      const canSeeMainTimer = Boolean(isHost || isActingJudge || isLeader);
       const me = players.find((p) => p.user_id === user?.id);
       const keyword = room?.kind === "missing" ? "المسؤول عن الاختفاء" : "القاتل";
       const calcAge = (t) => Date.now() + timeOffset - new Date(t).getTime();
-      const hostOffline = room ? (room.host_away || calcAge(room.host_seen) > 60000) : false;
+      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000);
+      const roomPaused = Boolean(room?.pause_until && new Date(room.pause_until).getTime() > revealClock + timeOffset);
+      const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
       const roundDuration = Math.max(1, Number(room?.round_duration_seconds || (activePlayersCount * Number(room?.argument_seconds || 60))));
       const isVotingActive = Boolean(room?.status === "playing" && room?.temp_judge && room?.vote_status === "voting" && room?.vote_started_at);
@@ -1130,21 +1138,21 @@
             {/* ROOM VIEW */}
             {view === "room" && room && (
               <>
-                {/* Claim Judge Banner if Host is Away */}
-                {!isHost && me && hostOffline && room.impeachment_status !== "passed" && (
+                {/* Claim Judge Banner after the host has been offline for one minute */}
+                {!isHost && !isActingJudge && me && hostOffline && room.status === "playing" && room.impeachment_status !== "passed" && (
                   <div className="gsap-card border-2 border-[var(--ink)] bg-[var(--panel)] rounded-2xl p-4 mb-4 shadow-md">
                     <h3 className="font-kufi text-lg font-bold mb-1">القاضي غير متصل</h3>
-                    <p className="text-sm text-[var(--mute)] mb-2">أول لاعب نشط يضغط هنا يتولى القيادة المؤقتة لتنظيم التلميحات والتصويت، من غير ما يختار المتهم.</p>
+                    <p className="text-sm text-[var(--mute)] mb-2">بعد انتهاء مهلة الدقيقة، لاعب بريء يقدر يستلم دور القاضي مؤقتًا ويتحكم في التلميحات والاتهام، من غير ما يشوف هوية المجرم.</p>
                     <ActionButton
                       variant="primary"
                       onClick={async () => {
-                        if (confirm("تتولى القضاء؟ واللعبة هترجع للوبي.")) {
-                          await rpcCall("claim_temp_judge", { p_code: roomCode });
+                        if (confirm("تستلم دور القاضي مؤقتًا لحد ما الهوست يرجع؟")) {
+                          await rpcCall("claim_acting_judge", { p_code: roomCode });
                           refreshRoom(roomCode);
                         }
                       }}
                     >
-                      أنا هتولى القيادة
+                      استلم القضاء
                     </ActionButton>
                   </div>
                 )}
@@ -1264,6 +1272,7 @@
                             startedAt={stageTimer.startedAt}
                             duration={stageTimer.duration}
                             timeOffset={timeOffset}
+                            pausedAt={roomPaused ? room.pause_started_at : null}
                             title={stageTimer.title}
                             expiredMessage={stageTimer.message}
                           />
@@ -1295,7 +1304,7 @@
                 )}
 
                 {/* PLAYER SECRET CARD (Non-Host during Playing/Ended) */}
-                {!isHost && room.status !== "lobby" && (
+                {!isHost && !isActingJudge && room.status !== "lobby" && (
                   <>
                     {me?.out && (
                       <div className="gsap-card border-2 border-[var(--bad)] bg-[var(--panel)] rounded-2xl p-4 mb-4 font-semibold text-center">
@@ -1308,6 +1317,13 @@
                       onOpen={() => rpcCall("mark_opened", { p_code: roomCode })}
                     />
                   </>
+                )}
+
+                {isActingJudge && room.status === "playing" && (
+                  <div className="gsap-card border border-[var(--tape)] bg-[var(--panel)] rounded-2xl p-3 mb-3 text-center">
+                    <b className="font-kufi">أنت القاضي المؤقت</b>
+                    <p className="text-xs text-[var(--mute)] mt-1">لن تظهر لك بطاقة مشتبه فيه أو هوية المجرم. عند عودة الهوست يستعيد القضاء تلقائيًا.</p>
+                  </div>
                 )}
 
                 {/* CLUES PANEL (Playing / Ended) */}
@@ -1611,6 +1627,18 @@
               </>
             )}
           </main>
+
+          {roomPaused && (
+            <div className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-sm grid place-items-center p-5" role="dialog" aria-modal="true" aria-live="polite">
+              <div className="w-full max-w-sm rounded-2xl border-2 border-[var(--tape)] bg-[var(--panel)] p-6 text-center shadow-2xl">
+                <div className="text-4xl mb-2">⏸</div>
+                <h2 className="font-kufi text-xl font-bold mb-2">الجولة متوقفة مؤقتًا</h2>
+                <p className="text-sm text-[var(--mute)] mb-3">{room.pause_user_name ? `بانتظار عودة ${room.pause_user_name}` : "بانتظار عودة اللاعب المنقطع"}</p>
+                <div className="font-kufi text-4xl font-bold dir-ltr text-[var(--tape)]">{formatTime(pauseRemaining)}</div>
+                <p className="text-xs text-[var(--mute)] mt-3">المؤقتات متوقفة ولن تُحتسب مدة الانقطاع من وقت الجولة.</p>
+              </div>
+            </div>
+          )}
 
           {room?.impeachment_status === "pending" && accusationElapsed >= 6 && (
             <div className="vote-overlay impeachment-overlay" role="dialog" aria-modal="true" aria-live="polite">
