@@ -22,3 +22,9 @@ Behavior implemented:
 SQL Migration Required:
 - See supabase_migration_tiebreak_timers.sql (updates public.cast_vote and public.resolve_vote).
 - Apply in Supabase Dashboard SQL Editor if MCP write confirmation was auto-cancelled.
+
+New behavior (2026-12-04):
+1. Case selection is tied to the number of suspects in the room. The lobby UI only lists matching player_count cases; a database trigger automatically selects a matching story as players join or leave, and start_game validates the exact suspect count and one killer.
+2. Player presence is tracked through players.last_seen and players.away. A disconnected suspect pauses the round for 60 seconds; after the grace period, the game resumes and that suspect's public character story (never the killer flag or truth) is shown below each clue until they reconnect.
+3. A disconnected host/judge pauses the round. If the host returns, the host automatically regains judge control. If the host stays away through the 60-second grace period, an eligible non-killer player can claim acting judge; the acting judge gets judge controls but no suspect card and cannot be accused. Returning host takes control back automatically.
+4. Round, voting, impeachment, accusation, and reveal clocks are frozen during a pause. Server-side guards reject game actions while the pause is active.
