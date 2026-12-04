@@ -1178,7 +1178,7 @@
                         }
                       }}
                     >
-                      استلم القضاء
+                      استلم القيادة
                     </ActionButton>
                   </div>
                 )}
@@ -1676,7 +1676,7 @@
                 <p className="text-sm text-[var(--mute)] mb-3">{room.pause_user_name ? `بانتظار عودة ${room.pause_user_name}` : "بانتظار عودة اللاعب المنقطع"}</p>
                 <div className="font-kufi text-4xl font-bold dir-ltr text-[var(--tape)]">{formatTime(pauseRemaining)}</div>
                 <p className="text-xs text-[var(--mute)] mt-3">المؤقتات متوقفة ولن تُحتسب مدة الانقطاع من وقت الجولة.</p>
-                {hostOffline && !isHost && !isActingJudge && me && room.status === "playing" && (
+                {hostOffline && !isHost && !isActingJudge && !isLeader && me && room.status === "playing" && (
                   <ActionButton variant="primary" onClick={async () => { await rpcCall("claim_acting_judge", { p_code: roomCode }); refreshRoom(roomCode); }}>
                     انتهت المهلة — استلم القيادة
                   </ActionButton>
