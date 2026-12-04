@@ -941,7 +941,7 @@
 
       const isHost = Boolean(room && user && room.host === user.id);
       const isActingJudge = Boolean(room?.acting_judge && room.acting_judge === user?.id);
-      const isJudge = Boolean((isHost || isActingJudge) && room?.impeachment_status !== "passed");
+      const isJudge = Boolean(isHost && room?.impeachment_status !== "passed");
       const isLeader = Boolean(room?.temp_judge && room.temp_judge === user?.id);
       const canLead = Boolean(isJudge || isLeader);
       const canSeeMainTimer = Boolean(isHost || isActingJudge || isLeader);
@@ -949,7 +949,7 @@
       const keyword = room?.kind === "missing" ? "المسؤول عن الاختفاء" : "القاتل";
       const calcAge = (t) => Date.now() + timeOffset - new Date(t).getTime();
       const roomPaused = Boolean(room?.pause_started_at);
-      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !room?.acting_judge && !room?.temp_judge);
+      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !room?.temp_judge);
       const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
       const gameClockNow = roomPaused && room?.pause_started_at ? new Date(room.pause_started_at).getTime() + timeOffset : revealClock + timeOffset;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
