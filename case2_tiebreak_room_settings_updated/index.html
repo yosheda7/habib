@@ -673,7 +673,7 @@
         tick();
         const id = setInterval(tick, 100);
         return () => clearInterval(id);
-      }, [room?.accusation_started_at, room?.vote_started_at, room?.impeachment_started_at, room?.leader_assigned_at, room?.coinflip_started_at]);
+      }, [room?.accusation_started_at, room?.vote_started_at, room?.impeachment_started_at, room?.leader_assigned_at, room?.coinflip_started_at, room?.pause_until, room?.pause_started_at]);
 
       const mainRef = useRef(null);
       const logoRef = useRef(null);
