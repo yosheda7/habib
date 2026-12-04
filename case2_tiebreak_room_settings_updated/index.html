@@ -1447,9 +1447,9 @@
                         </div>
 
                         {/* Host Actions for Player */}
-                        {(isHost || isActingJudge || isLeader || (me && !me.out && room.status === "playing" && room.vote_status === "voting")) && (
+                        {(isHost || isActingJudge || (me && !me.out && room.status === "playing" && room.vote_status === "voting")) && (
                           <div className="col-span-full flex flex-wrap gap-2 mt-1">
-                            {canLead && room.status === "playing" && room.round > room.judged && !pl.out && room.acting_judge !== pl.user_id && (
+                            {isJudge && room.status === "playing" && room.round > room.judged && !pl.out && room.acting_judge !== pl.user_id && (
                               <ActionButton
                                 variant="sm"
                                 onClick={async () => {
@@ -1610,7 +1610,7 @@
                   </ActionButton>
                 )}
 
-                {canLead && room.status === "playing" && room.impeachment_status !== "passed" && room.round > room.judged && (
+                {isJudge && room.status === "playing" && room.impeachment_status !== "passed" && room.round > room.judged && (
                   <p className="text-center font-semibold text-sm my-3 text-[var(--tape)]">
                     اسمع الحجج، وبعدها اختار المشتبه فيه واضغط «اتهم».
                   </p>
