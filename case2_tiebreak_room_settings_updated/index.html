@@ -659,6 +659,7 @@
       const [cases, setCases] = useState([]);
       const [hostDisconnect, setHostDisconnect] = useState(null);
       const [clues, setClues] = useState([]);
+      const [offlineStories, setOfflineStories] = useState([]);
       const [card, setCard] = useState(null);
       const [revealData, setRevealData] = useState(null);
       const [toastMsg, setToastMsg] = useState("");
@@ -785,6 +786,7 @@
           setCard(null);
           setRevealData(null);
           setClues([]);
+          setOfflineStories([]);
         }
 
         const [pp, ss] = await Promise.all([
@@ -821,8 +823,14 @@
         });
 
         if (r.status !== "lobby") {
-          const cl = await sb.rpc("get_clues", { p_code: c });
+          const [cl, os] = await Promise.all([
+            sb.rpc("get_clues", { p_code: c }),
+            sb.rpc("get_offline_player_stories", { p_code: c })
+          ]);
           setClues(cl.data || []);
+          setOfflineStories(os.data || []);
+        } else {
+          setOfflineStories([]);
         }
 
         const isHostUser = r.host === user.id;
@@ -1340,6 +1348,16 @@
                           {r.map((txt, ti) => (
                             <p key={ti} className="text-sm sm:text-base mb-1">{txt}</p>
                           ))}
+                          {offlineStories.length > 0 && (
+                            <div className="mt-3 rounded-xl border border-[var(--tape)] bg-[var(--bg)] p-3">
+                              <b className="font-kufi text-sm block mb-2">قصة اللاعب غير المتصل</b>
+                              {offlineStories.map((story, storyIndex) => (
+                                <p key={storyIndex} className="text-sm mb-2 last:mb-0">
+                                  <strong>{story.player} — {story.character}:</strong> {story.story}
+                                </p>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ))
                     )}
