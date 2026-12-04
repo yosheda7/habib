@@ -408,38 +408,31 @@
           return [r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top];
         });
 
-        // Connect only cases that match the current player count.
-        // The board stays clean until at least two matching cases are available.
+        // Keep every string hidden until at least two stories match
+        // the current number of active players. Then connect matching stories only.
+        svg.innerHTML = "";
+        const activeCount = Number(playerCount);
         const eligible = cases
           .map((c, i) => ({ c, i }))
-          .filter(({ c }) => Number(c.player_count) === Number(playerCount))
+          .filter(({ c }) => Number(c.player_count) === activeCount && Number.isFinite(activeCount))
           .map(({ i }) => i);
-        const selIdx = cases.findIndex((c) => c.id === selectedId && Number(c.player_count) === Number(playerCount));
-        const segs = [];
-        for (let j = 0; j < eligible.length - 1; j++) {
-          segs.push([eligible[j], eligible[j + 1]]);
-        }
-        if (selIdx >= 0) {
-          eligible.forEach((i) => {
-            if (i !== selIdx && !segs.some(([a, b]) => (a === selIdx && b === i) || (a === i && b === selIdx))) {
-              segs.push([selIdx, i]);
-            }
-          });
-        }
+
+        if (eligible.length < 2 || heads.length !== cases.length) return;
+
+        const segs = eligible.slice(1).map((index, i) => [eligible[i], index]);
 
         svg.setAttribute("viewBox", `0 0 ${br.width} ${br.height}`);
-        svg.innerHTML = "";
+        svg.setAttribute("preserveAspectRatio", "none");
 
         segs.forEach(([a, c]) => {
           const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
           const [x1, y1] = points[a];
           const [x2, y2] = points[c];
-          const isHot = a === selIdx || c === selIdx;
           path.setAttribute("d", `M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 + 15} ${x2} ${y2}`);
           path.setAttribute("fill", "none");
           path.setAttribute("stroke", "#b3261e");
-          path.setAttribute("stroke-width", isHot ? "2.6" : "1.5");
-          path.setAttribute("opacity", isHot ? "1" : "0.7");
+          path.setAttribute("stroke-width", "2");
+          path.setAttribute("opacity", "0.85");
           path.setAttribute("pathLength", "1");
           svg.appendChild(path);
         });
