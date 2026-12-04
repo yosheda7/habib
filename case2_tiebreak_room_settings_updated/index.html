@@ -949,7 +949,7 @@
       const keyword = room?.kind === "missing" ? "المسؤول عن الاختفاء" : "القاتل";
       const calcAge = (t) => Date.now() + timeOffset - new Date(t).getTime();
       const roomPaused = Boolean(room?.pause_started_at);
-      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !room?.acting_judge);
+      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !room?.acting_judge && !room?.temp_judge);
       const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
       const gameClockNow = roomPaused && room?.pause_started_at ? new Date(room.pause_started_at).getTime() + timeOffset : revealClock + timeOffset;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
@@ -1165,14 +1165,14 @@
             {view === "room" && room && (
               <>
                 {/* Claim Judge Banner after the host has been offline for one minute */}
-                {!isHost && !isActingJudge && me && hostOffline && !roomPaused && room.status === "playing" && room.impeachment_status !== "passed" && (
+                {!isHost && !isActingJudge && !isLeader && me && hostOffline && !roomPaused && room.status === "playing" && room.impeachment_status !== "passed" && (
                   <div className="gsap-card border-2 border-[var(--ink)] bg-[var(--panel)] rounded-2xl p-4 mb-4 shadow-md">
                     <h3 className="font-kufi text-lg font-bold mb-1">القاضي غير متصل</h3>
-                    <p className="text-sm text-[var(--mute)] mb-2">بعد انتهاء مهلة الدقيقة، لاعب بريء يقدر يستلم دور القاضي مؤقتًا ويتحكم في التلميحات والاتهام، من غير ما يشوف هوية المجرم.</p>
+                    <p className="text-sm text-[var(--mute)] mb-2">بعد انتهاء مهلة الدقيقة، أول لاعب بريء يضغط الزر يستلم القيادة مؤقتًا لإدارة الجولات والتصويت فقط. الاتهام يتم بالتصويت، والقائد لا يتهم بنفسه.</p>
                     <ActionButton
                       variant="primary"
                       onClick={async () => {
-                        if (confirm("تستلم دور القاضي مؤقتًا لحد ما الهوست يرجع؟")) {
+                        if (confirm("تستلم القيادة مؤقتًا لإدارة الجولات والتصويت لحد ما القاضي يرجع؟")) {
                           await rpcCall("claim_acting_judge", { p_code: roomCode });
                           refreshRoom(roomCode);
                         }
@@ -1678,7 +1678,7 @@
                 <p className="text-xs text-[var(--mute)] mt-3">المؤقتات متوقفة ولن تُحتسب مدة الانقطاع من وقت الجولة.</p>
                 {hostOffline && !isHost && !isActingJudge && me && room.status === "playing" && (
                   <ActionButton variant="primary" onClick={async () => { await rpcCall("claim_acting_judge", { p_code: roomCode }); refreshRoom(roomCode); }}>
-                    انتهت المهلة — استلم القضاء
+                    انتهت المهلة — استلم القيادة
                   </ActionButton>
                 )}
               </div>
