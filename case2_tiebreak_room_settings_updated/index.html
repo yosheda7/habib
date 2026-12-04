@@ -393,6 +393,10 @@
 
       const pinColors = ["var(--bad)", "var(--tape)", "var(--ok)", "var(--ink)"];
       const rotations = [-2.4, 1.6, -1, 2.2, -1.8, 1.2, -2, 1.8, -1.2];
+      const visibleCases = useMemo(
+        () => cases.filter((c) => Number(c.player_count) === Number(playerCount)),
+        [cases, playerCount]
+      );
 
       const updateStrings = useCallback((animateDraw = false) => {
         const board = boardRef.current;
@@ -408,18 +412,11 @@
           return [r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top];
         });
 
-        // Keep every string hidden until at least two stories match
-        // the current number of active players. Then connect matching stories only.
+        // Only visible (matching) stories are rendered, so connect them in order.
         svg.innerHTML = "";
-        const activeCount = Number(playerCount);
-        const eligible = cases
-          .map((c, i) => ({ c, i }))
-          .filter(({ c }) => Number(c.player_count) === activeCount && Number.isFinite(activeCount))
-          .map(({ i }) => i);
+        if (visibleCases.length < 2 || heads.length !== visibleCases.length) return;
 
-        if (eligible.length < 2 || heads.length !== cases.length) return;
-
-        const segs = eligible.slice(1).map((index, i) => [eligible[i], index]);
+        const segs = visibleCases.slice(1).map((_, i) => [i, i + 1]);
 
         svg.setAttribute("viewBox", `0 0 ${br.width} ${br.height}`);
         svg.setAttribute("preserveAspectRatio", "none");
@@ -444,7 +441,7 @@
             { strokeDashoffset: 0, duration: 0.85, ease: "power2.out", stagger: 0.03, delay: 0.3 }
           );
         }
-      }, [cases, selectedId, playerCount]);
+      }, [visibleCases]);
 
       useLayoutEffect(() => {
         if (!boardRef.current) return;
@@ -472,7 +469,7 @@
         return () => window.removeEventListener("resize", onResize);
       }, [updateStrings]);
 
-      const currentCase = cases.find((x) => x.id === selectedId && Number(x.player_count) === Number(playerCount));
+      const currentCase = visibleCases.find((x) => x.id === selectedId);
 
       return (
         <div className="gsap-card bg-[var(--panel)] border border-[var(--line)] rounded-2xl p-4 sm:p-5 mb-4 shadow-sm">
@@ -481,20 +478,17 @@
 
           <div ref={boardRef} className="corkboard p-4 sm:p-5 my-2">
             <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 gap-x-3.5 gap-y-6">
-              {cases.map((c, i) => {
-                const isAvailable = Number(c.player_count) === Number(playerCount);
-                const isSelected = c.id === selectedId && isAvailable;
+              {visibleCases.map((c, i) => {
+                const isSelected = c.id === selectedId;
                 const rot = rotations[i % rotations.length];
                 const noteBg = diffCode(c.difficulty) === "e" ? "bg-[#cfe9b4]" : diffCode(c.difficulty) === "h" ? "bg-[#f2b4b0]" : "bg-[#f7e27d]";
                 return (
                   <button
                     key={c.id}
                     type="button"
-                    disabled={!isAvailable}
-                    onClick={() => { if (isAvailable) onSelect(c.id); }}
+                    onClick={() => onSelect(c.id)}
                     aria-pressed={isSelected}
-                    aria-disabled={!isAvailable}
-                    title={!isAvailable ? `تحتاج ${c.player_count} لاعبين` : c.title}
+                    title={c.title}
                     className={`polaroid-btn relative block w-full text-center focus:outline-none ${isSelected ? "active z-20" : "z-10"}`}
                   >
                     <i
