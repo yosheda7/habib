@@ -951,8 +951,9 @@
       const keyword = room?.kind === "missing" ? "المسؤول عن الاختفاء" : "القاتل";
       const calcAge = (t) => Date.now() + timeOffset - new Date(t).getTime();
       const roomPaused = Boolean(room?.pause_started_at);
-      const hostOffline = Boolean(hostDisconnect?.role === "judge" && !room?.temp_judge);
-      const judgeTakeoverRemaining = hostOffline ? Math.max(0, 3 - Math.floor(Math.max(0, calcAge(hostDisconnect.disconnected_at)) / 1000)) : 3;
+      const hostOffline = Boolean((room?.pause_role === "judge" || hostDisconnect?.role === "judge") && !room?.temp_judge);
+      const judgeDisconnectAt = hostDisconnect?.disconnected_at || room?.pause_started_at;
+      const judgeTakeoverRemaining = hostOffline && judgeDisconnectAt ? Math.max(0, 3 - Math.floor(Math.max(0, calcAge(judgeDisconnectAt)) / 1000)) : 3;
       const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
       const gameClockNow = roomPaused && room?.pause_started_at ? new Date(room.pause_started_at).getTime() + timeOffset : revealClock + timeOffset;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
@@ -1594,7 +1595,7 @@
             )}
           </main>
 
-          {roomPaused && (
+          {(roomPaused || hostOffline) && (
             <div className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-sm grid place-items-center p-5" role="dialog" aria-modal="true" aria-live="polite">
               <div className="w-full max-w-sm rounded-2xl border-2 border-[var(--tape)] bg-[var(--panel)] p-6 text-center shadow-2xl">
                 <div className="text-4xl mb-2">{hostOffline ? "⚖" : "⏸"}</div>
