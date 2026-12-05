@@ -744,7 +744,7 @@
         }
       }, [stageKey]);
 
-      // Track activity timestamp
+      // Track activity timestamp. Backgrounding the tab/app does not mean leaving.
       useEffect(() => {
         const updateSeen = () => store.set("mq_seen", Date.now());
         const iv = setInterval(updateSeen, 4000);
@@ -754,6 +754,17 @@
           window.removeEventListener("pagehide", updateSeen);
         };
       }, []);
+
+      // A real page close/navigation is treated like pressing the explicit exit button.
+      // visibilitychange is intentionally NOT used: switching apps/tabs must not pause the game.
+      useEffect(() => {
+        if (!roomCode || !user || view !== "room") return;
+        const markPageExit = () => {
+          sb.rpc("leave_room", { p_code: roomCode });
+        };
+        window.addEventListener("pagehide", markPageExit);
+        return () => window.removeEventListener("pagehide", markPageExit);
+      }, [roomCode, user, view]);
 
       const rpcCall = async (fnName, args = {}) => {
         const { data, error } = await sb.rpc(fnName, args);
