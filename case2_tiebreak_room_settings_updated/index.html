@@ -1654,14 +1654,22 @@
                   <div className="impeachment-yes"><b>{impeachmentSummary.yes}</b><span>موافق</span></div>
                   <div className="impeachment-no"><b>{impeachmentSummary.no}</b><span>رافض</span></div>
                 </div>
-                {me && !me.out && impeachmentSummary.my_vote == null ? (
+                <div className="flex flex-wrap justify-center gap-2 my-4">
+                  {(impeachmentSummary.voters || []).map((v) => (
+                    <div key={v.user_id} className="flex flex-col items-center gap-1 min-w-[58px]" title={v.name || "لاعب"}>
+                      <span className={"w-11 h-11 rounded-full grid place-items-center text-2xl border-2 " + (v.approve ? "border-emerald-400 bg-emerald-950/40" : "border-rose-400 bg-rose-950/40")}>{({detective:"🕵️",fox:"🦊",owl:"🦉",cat:"🐱",wolf:"🐺",rabbit:"🐰",panda:"🐼",tiger:"🐯",robot:"🤖",ghost:"👻",crown:"👑",mask:"🎭"})[v.avatar_key] || "🕵️"}</span>
+                      <span className="text-[10px] text-slate-300 max-w-[64px] truncate">{v.name}</span>
+                    </div>
+                  ))}
+                </div>
+                {impeachmentSummary.my_vote == null ? (
                   <div className="impeachment-actions">
-                    <ActionButton variant="primary" className="!mt-0 !bg-emerald-700 !border-emerald-500" onClick={async () => { await rpcCall("cast_impeachment_vote", { p_code: roomCode, p_approve: true }); refreshRoom(roomCode); }}>أوافق على العزل</ActionButton>
-                    <ActionButton variant="default" className="!mt-0 !border-rose-400 !text-rose-200" onClick={async () => { await rpcCall("cast_impeachment_vote", { p_code: roomCode, p_approve: false }); refreshRoom(roomCode); }}>أرفض العزل</ActionButton>
+                    <ActionButton variant="primary" className="!mt-0 !bg-emerald-700 !border-emerald-500" onClick={async () => { const result = await rpcCall("cast_impeachment_vote", { p_code: roomCode, p_approve: true }); if (result !== undefined) await refreshRoom(roomCode); }}>عزل القاضي</ActionButton>
                   </div>
                 ) : (
-                  <p className="impeachment-wait">{me?.out ? "أنت خارج اللعبة ولا تشارك في التصويت." : me ? "تم تسجيل صوتك. ننتظر بقية اللاعبين..." : "القاضي لا يشارك في هذا التصويت."}</p>
+                  <p className="impeachment-wait">تم تسجيل موافقتك. ننتظر بقية اللاعبين...</p>
                 )}
+                {room.impeachment_status === "rejected" && <p className="text-sm text-rose-300 mt-2">لم يكتمل الإجماع. يمكنك بدء محاولة عزل جديدة بالضغط على الزر.</p>}
                 <div className="impeachment-foot">لن يتم عزل القاضي إلا بالإجماع</div>
               </div>
             </div>
