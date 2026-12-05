@@ -1681,7 +1681,7 @@
                     {judgeTakeoverRemaining > 0 ? (
                       <p className="text-xs text-[var(--mute)] mt-3">زر استلام القيادة هيظهر بعد انتهاء العد التنازلي.</p>
                     ) : (
-                      !isHost && !isActingJudge && !isLeader && me && room.status === "playing" && (
+                      !isHost && !isActingJudge && !isLeader && me && !me.out && room.status === "playing" && (
                         <ActionButton variant="primary" onClick={async () => { await rpcCall("claim_acting_judge", { p_code: roomCode }); refreshRoom(roomCode); }}>
                           استلم القيادة
                         </ActionButton>
