@@ -1135,11 +1135,11 @@
             {/* ROOM VIEW */}
             {view === "room" && room && (
               <>
-                {/* Claim Judge Banner after the host has been offline for one minute */}
+                {/* Claim Judge Banner after the host's 3-second takeover pause */}
                 {!isHost && !isActingJudge && !isLeader && me && hostOffline && !roomPaused && room.status === "playing" && room.impeachment_status !== "passed" && (
                   <div className="gsap-card border-2 border-[var(--ink)] bg-[var(--panel)] rounded-2xl p-4 mb-4 shadow-md">
                     <h3 className="font-kufi text-lg font-bold mb-1">القاضي غير متصل</h3>
-                    <p className="text-sm text-[var(--mute)] mb-2">بعد انتهاء مهلة الدقيقة، أول لاعب بريء يضغط الزر يستلم القيادة مؤقتًا لإدارة الجولات والتصويت فقط. الاتهام يتم بالتصويت، والقائد لا يتهم بنفسه.</p>
+                    <p className="text-sm text-[var(--mute)] mb-2">بعد انتهاء مهلة الـ3 ثواني، أول لاعب بريء يضغط الزر يستلم القيادة مؤقتًا لإدارة الجولات والتصويت فقط. الاتهام يتم بالتصويت، والقائد لا يتهم بنفسه.</p>
                     <ActionButton
                       variant="primary"
                       onClick={async () => {
@@ -1575,7 +1575,8 @@
                   variant="ghost"
                   onClick={async () => {
                     if (confirm("هتخرج من الغرفة، وتقدر ترجع بنفس الكود والاسم. متأكد؟")) {
-                      await sb.rpc("leave_room", { p_code: roomCode });
+                      const left = await rpcCall("leave_room", { p_code: roomCode });
+                      if (!left) return;
                       setCodeInput(roomCode);
                       store.set("mq_room", "");
                       setRoomCode("");
