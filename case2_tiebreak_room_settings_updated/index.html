@@ -661,7 +661,7 @@
       const [room, setRoom] = useState(null);
       const [players, setPlayers] = useState([]);
       const [scores, setScores] = useState([]);
-      const [impeachmentSummary, setImpeachmentSummary] = useState({ yes: 0, no: 0, eligible: 0, my_vote: null });
+      const [impeachmentSummary, setImpeachmentSummary] = useState({ yes: 0, no: 0, eligible: 0, my_vote: null, voters: [] });
       const [voteSummary, setVoteSummary] = useState({ counts: [], my_target: null, vote_count: 0, eligible_count: 0 });
       const [cases, setCases] = useState([]);
       const [hostDisconnect, setHostDisconnect] = useState(null);
@@ -813,11 +813,11 @@
           setHostDisconnect(null);
         }
 
-        if (r.impeachment_status === "pending") {
+        if (r.status === "playing" && !r.temp_judge) {
           const { data: imp } = await sb.rpc("get_impeachment_summary", { p_code: c });
           if (imp) setImpeachmentSummary(imp);
         } else {
-          setImpeachmentSummary({ yes: 0, no: 0, eligible: 0, my_vote: null });
+          setImpeachmentSummary({ yes: 0, no: 0, eligible: 0, my_vote: null, voters: [] });
         }
         if (r.vote_status === "voting") {
           const { data: vs } = await sb.rpc("get_vote_summary", { p_code: c });
@@ -966,9 +966,9 @@
             : null)
         : null;
       const coinFlipElapsed = room?.coinflip_started_at ? Math.max(0, (gameClockNow - new Date(room.coinflip_started_at).getTime()) / 1000) : 99;
-      const leaderAssignedElapsed = room?.leader_assigned_at ? Math.max(0, (gameClockNow - new Date(room.leader_assigned_at).getTime()) / 1000) : 99;
+      const judgeChangeElapsed = room?.judge_change_started_at ? Math.max(0, (gameClockNow - new Date(room.judge_change_started_at).getTime()) / 1000) : 99;
       const showCoinFlip = Boolean(room?.coinflip_started_at && coinFlipElapsed < 5.8);
-      const showLeaderArrival = Boolean(room?.impeachment_status === "passed" && room?.leader_assigned_at && leaderAssignedElapsed < 5);
+      const showJudgeChange = Boolean(room?.judge_change_started_at && judgeChangeElapsed < 7);
       const tiePlayers = (room?.tie_candidates || []).map((id) => players.find((p) => p.id === id)).filter(Boolean);
       const voteCounts = Object.fromEntries((voteSummary.counts || []).map((x) => [x.player_id, x.votes]));
       const accusationElapsed = room?.accusation_started_at
@@ -1640,14 +1640,14 @@
             </div>
           )}
 
-          {room?.impeachment_status === "pending" && accusationElapsed >= 6 && (
+          {room?.status === "playing" && !room?.temp_judge && me && !me.out && user?.id !== room.host && room?.impeachment_status !== "passed" && (
             <div className="vote-overlay impeachment-overlay" role="dialog" aria-modal="true" aria-live="polite">
               <div className="vote-panel impeachment-panel">
                 <div className="impeachment-seal">⚖</div>
-                <div className="impeachment-eyebrow">قرار مصيري · تصويت جميع اللاعبين</div>
-                <h2 className="impeachment-heading">هل يتم عزل القاضي؟</h2>
+                <div className="impeachment-eyebrow">قرار مصيري · موافقة جميع اللاعبين</div>
+                <h2 className="impeachment-heading">عزل القاضي</h2>
                 <div className="impeachment-subject"><span>القاضي الحالي</span><b>{room.host_name}</b></div>
-                <p className="impeachment-rule">العزل يحتاج موافقة كل لاعب نشط. صوت رفض واحد كفيل بإلغاء العزل.</p>
+                <p className="impeachment-rule">اضغط الزر للموافقة على عزل القاضي. لن يتم العزل إلا إذا وافق كل اللاعبين النشطين.</p>
                 <div className="impeachment-progress-head"><span>تقدم التصويت</span><b>{impeachmentSummary.yes + impeachmentSummary.no} / {impeachmentSummary.eligible}</b></div>
                 <div className="impeachment-progress"><span style={{ width: `${impeachmentSummary.eligible ? Math.min(100, ((impeachmentSummary.yes + impeachmentSummary.no) / impeachmentSummary.eligible) * 100) : 0}%` }} /></div>
                 <div className="impeachment-tallies">
