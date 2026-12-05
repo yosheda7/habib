@@ -1526,7 +1526,7 @@
                 </div>
 
                 {/* PLAYER VOTING AND TIE-BREAK PANEL */}
-                {room.status === "playing" && room.temp_judge && room.vote_status === "voting" && (
+                {room.status === "playing" && (room.temp_judge || isHost) && room.vote_status === "voting" && (
                   <div className="gsap-card bg-[var(--panel)] border-2 border-[var(--tape)] rounded-2xl p-4 mb-4 shadow-md text-center">
                     <h3 className="font-kufi text-xl font-bold mb-1">{room.vote_no >= 2 ? "إعادة تصويت اللاعبين (كسر التعادل)" : "تصويت اللاعبين على المشتبه فيه"}</h3>
                     <p className="text-sm text-[var(--mute)] mb-2">التصويت مفتوح في أي وقت، ومفيش عدّاد بيقفله. القائد يقدر يعتمد النتيجة وقت ما يقرر.</p>
