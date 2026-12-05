@@ -1686,7 +1686,9 @@
                     <ActionButton variant="primary" className="!mt-0 !bg-emerald-700 !border-emerald-500" onClick={async () => { const result = await rpcCall("cast_impeachment_vote", { p_code: roomCode, p_approve: true }); if (result !== undefined) await refreshRoom(roomCode); }}>عزل القاضي</ActionButton>
                   </div>
                 ) : (
-                  <p className="impeachment-wait">تم تسجيل موافقتك. ننتظر بقية اللاعبين...</p>
+                  <div className="impeachment-actions">
+                    <ActionButton variant="default" disabled className="!mt-0">تم التصويت ✓</ActionButton>
+                  </div>
                 )}
                 {room.impeachment_status === "rejected" && <p className="text-sm text-rose-300 mt-2">لم يكتمل الإجماع. يمكنك بدء محاولة عزل جديدة بالضغط على الزر.</p>}
                 <div className="impeachment-foot">لن يتم عزل القاضي إلا بالإجماع</div>
