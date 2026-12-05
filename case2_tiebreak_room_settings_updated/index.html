@@ -1675,14 +1675,25 @@
             </div>
           )}
 
-          {showLeaderArrival && (
-            <div className="vote-overlay" role="dialog" aria-modal="true">
+          {showJudgeChange && (
+            <div className="vote-overlay" role="dialog" aria-modal="true" aria-live="assertive">
               <div className="vote-panel leader-arrival">
-                <div className="text-5xl mb-2">👑</div>
-                <div className="text-sm text-slate-300 font-bold">تم عزل القاضي</div>
-                <h2 className="vote-title">القائد الجديد</h2>
-                <div className="text-3xl font-black text-white my-4">{players.find((p) => p.user_id === room.temp_judge)?.name || "القائد"}</div>
-                <p className="text-sm text-slate-300">القائد ينظم التلميحات فقط، والاتهام أصبح بتصويت اللاعبين.</p>
+                <div className="text-5xl mb-2">{judgeChangeElapsed < 3 ? "⚖️" : "👑"}</div>
+                {judgeChangeElapsed < 3 ? (
+                  <>
+                    <div className="text-sm text-slate-300 font-bold">قرار تغيير القيادة</div>
+                    <h2 className="vote-title">{room.judge_change_reason === "left" ? "القاضي طلع" : "القاضي بينعزل"}</h2>
+                    <p className="text-sm text-slate-300">جاري اختيار القاضي الجديد عشوائيًا...</p>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-sm text-slate-300 font-bold">تم تغيير القاضي</div>
+                    <h2 className="vote-title">القاضي الجديد</h2>
+                    <div className="text-5xl my-3">{({detective:"🕵️",fox:"🦊",owl:"🦉",cat:"🐱",wolf:"🐺",rabbit:"🐰",panda:"🐼",tiger:"🐯",robot:"🤖",ghost:"👻",crown:"👑",mask:"🎭"})[players.find((p) => p.user_id === room.temp_judge)?.avatar_key] || "🕵️"}</div>
+                    <div className="text-3xl font-black text-white my-4">{players.find((p) => p.user_id === room.temp_judge)?.name || "لم يتوفر لاعب مؤهل"}</div>
+                    <p className="text-sm text-slate-300">القائد ينظم التلميحات والتصويت فقط.</p>
+                  </>
+                )}
               </div>
             </div>
           )}
