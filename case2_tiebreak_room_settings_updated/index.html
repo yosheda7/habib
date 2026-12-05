@@ -955,32 +955,13 @@
       const gameClockNow = roomPaused && room?.pause_started_at ? new Date(room.pause_started_at).getTime() + timeOffset : revealClock + timeOffset;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
       const roundDuration = Math.max(1, Number(room?.round_duration_seconds || (activePlayersCount * Number(room?.argument_seconds || 60))));
-      const isVotingActive = Boolean(room?.status === "playing" && room?.temp_judge && room?.vote_status === "voting" && room?.vote_started_at);
-      const tieCount = Math.max(1, room?.tie_candidates?.length || 0);
-      const preVoteWaitDuration = room?.vote_no >= 2 ? tieCount * 60 : 60;
-      const voteWindowDuration = 60;
-      const voteElapsed = isVotingActive
-        ? Math.max(0, (gameClockNow - new Date(room.vote_started_at).getTime()) / 1000)
-        : 0;
-      const voteOpen = Boolean(isVotingActive && voteElapsed >= preVoteWaitDuration);
-      const preVoteRemaining = isVotingActive ? Math.max(0, preVoteWaitDuration - Math.floor(voteElapsed)) : 0;
-      const voteOpenAt = isVotingActive
-        ? new Date(new Date(room.vote_started_at).getTime() + preVoteWaitDuration * 1000).toISOString()
-        : null;
-      const voteRemaining = voteOpen
-        ? Math.max(0, (preVoteWaitDuration + voteWindowDuration) - Math.floor(voteElapsed))
-        : voteWindowDuration;
+      const isVotingActive = Boolean(room?.status === "playing" && room?.temp_judge && room?.vote_status === "voting");
+      const voteOpen = isVotingActive;
       const stageTimer = canSeeMainTimer
         ? (room?.status === "playing" && room?.round > room?.judged && room?.round_started
             ? { startedAt: room.round_started, duration: roundDuration, title: "التايمر الرئيسي للجولة", message: "انتهى وقت سماع الحجج." }
             : null)
-        : isVotingActive
-          ? (!voteOpen
-              ? (room.vote_no >= 2
-                  ? { startedAt: room.vote_started_at, duration: preVoteWaitDuration, title: "المؤقت الإضافي لكسر التعادل (دقيقة لكل لاعب متعادل)", message: "انتهى المؤقت الإضافي. التصويت هيفتح الآن!" }
-                  : { startedAt: room.vote_started_at, duration: 60, title: "العد التنازلي لفتح التصويت", message: "انتهت الدقيقة. التصويت هيفتح الآن!" })
-              : { startedAt: voteOpenAt, duration: voteWindowDuration, title: room.vote_no >= 2 ? "وقت إعادة التصويت (يُغلق تلقائيًا)" : "وقت التصويت (يُغلق تلقائيًا)", message: "انتهى وقت التصويت." })
-          : null;
+        : null;
       const coinFlipElapsed = room?.coinflip_started_at ? Math.max(0, (gameClockNow - new Date(room.coinflip_started_at).getTime()) / 1000) : 99;
       const leaderAssignedElapsed = room?.leader_assigned_at ? Math.max(0, (gameClockNow - new Date(room.leader_assigned_at).getTime()) / 1000) : 99;
       const showCoinFlip = Boolean(room?.coinflip_started_at && coinFlipElapsed < 5.8);
@@ -1008,19 +989,6 @@
         const rows = mainRef.current?.querySelectorAll(".score-row");
         if (rows?.length) gsap.fromTo(rows, { y: 12, opacity: 0.65 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.045, ease: "power3.out", clearProps: "transform,opacity" });
       }, [scoreOrderKey]);
-
-      const autoResolveRef = useRef("");
-      useEffect(() => {
-        if (!roomCode || !user || !isVotingActive || !voteOpen || voteRemaining > 0) return;
-        const key = `${room.round}-${room.vote_no}-${room.vote_started_at}`;
-        if (autoResolveRef.current === key) return;
-        autoResolveRef.current = key;
-        const t = setTimeout(async () => {
-          await sb.rpc("resolve_vote", { p_code: roomCode });
-          refreshRoom(roomCode);
-        }, 250);
-        return () => clearTimeout(t);
-      }, [roomCode, user, isVotingActive, voteOpen, voteRemaining, room?.round, room?.vote_no, room?.vote_started_at, refreshRoom]);
 
       useEffect(() => {
         if (!roomCode || !isLeader || room?.status !== "playing") return;
@@ -1463,7 +1431,7 @@
                                 اتهم
                               </ActionButton>
                             )}
-                            {me && !me.out && room.status === "playing" && room.vote_status === "voting" && voteOpen && !pl.out && room.acting_judge !== pl.user_id && (!(room.tie_candidates?.length > 0) || room.tie_candidates.includes(pl.id)) && (
+                            {me && !me.out && room.status === "playing" && room.vote_status === "voting" && !pl.out && room.acting_judge !== pl.user_id && (!(room.tie_candidates?.length > 0) || room.tie_candidates.includes(pl.id)) && (
                               <ActionButton
                                 variant="sm"
                                 disabled={Boolean(voteSummary.my_target)}
@@ -1538,57 +1506,11 @@
                 {/* PLAYER VOTING AND TIE-BREAK PANEL */}
                 {room.status === "playing" && room.temp_judge && room.vote_status === "voting" && (
                   <div className="gsap-card bg-[var(--panel)] border-2 border-[var(--tape)] rounded-2xl p-4 mb-4 shadow-md text-center">
-                    <h3 className="font-kufi text-xl font-bold mb-1">
-                      {room.vote_no >= 2 ? "إعادة تصويت اللاعبين (كسر التعادل)" : "تصويت اللاعبين على المشتبه فيه"}
-                    </h3>
-                    {!voteOpen ? (
-                      <>
-                        {room.vote_no >= 2 ? (
-                          <p className="text-sm font-semibold text-[var(--tape)] mb-2">
-                            حصل تعادل! انفتح مؤقت إضافي لمدة {tieCount} دقيقة (دقيقة لكل لاعب متعادل) وبعد انتهائه هيفتح التصويت فورًا.
-                          </p>
-                        ) : (
-                          <p className="text-sm text-[var(--mute)] mb-2">
-                            التصويت هيفتح بعد دقيقة واحدة. استعدوا للاختيار.
-                          </p>
-                        )}
-                        <div className="inline-block bg-[var(--bg)] border border-[var(--tape)] rounded-xl px-4 py-1.5 font-kufi text-lg font-bold text-[var(--tape)] dir-ltr">
-                          التصويت يفتح خلال {formatTime(preVoteRemaining)}
-                        </div>
-                        {tiePlayers.length > 0 && (
-                          <p className="text-xs text-[var(--mute)] mt-2">
-                            المتعادلين: {tiePlayers.map((p) => p.name).join("، ")}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {room.vote_no >= 2 ? (
-                          <p className="text-sm font-bold text-[var(--tape)] mb-2">
-                            التصويت الإضافي مفتوح الآن (لمدة دقيقة واحدة) — محصور في المتعادلين فقط.
-                          </p>
-                        ) : (
-                          <p className="text-sm text-[var(--mute)] mb-2">
-                            التصويت مفتوح الآن لمدة دقيقة واحدة! اختار اسم المشتبه فيه من قائمة اللاعبين.
-                          </p>
-                        )}
-                        <div className="inline-block bg-[var(--bg)] border border-[var(--line)] rounded-xl px-3.5 py-1 text-xs font-bold mb-2 dir-ltr">
-                          الوقت المتبقي للتصويت: {formatTime(voteRemaining)}
-                        </div>
-                        <p className="text-xs text-[var(--mute)] mt-1">الأصوات المسجلة: {voteSummary.vote_count || 0} / {voteSummary.eligible_count ?? players.filter((p) => !p.out && (room.temp_judge || p.user_id !== room.host)).length}</p>
-                        {voteSummary.my_target && <p className="text-sm text-[var(--ok)] font-bold mt-2">تم تسجيل صوتك. النتيجة هتظهر فور تصويت الجميع أو انتهاء الدقيقة.</p>}
-                        {!voteSummary.my_target && (
-                          <p className="text-xs text-[var(--mute)] mt-2">
-                            {room.vote_no >= 2
-                              ? "لو استمر التعادل بعد انتهاء التصويت، أنيميشن العملة هيختار عشوائيًا بين المتعادلين."
-                              : "لو انتهت الدقيقة أو حصل تعادل، هيفتح مؤقت إضافي ثم إعادة تصويت."}
-                          </p>
-                        )}
-                      </>
-                    )}
-                    {room.tie_candidates?.length > 0 && voteOpen && (
-                      <p className="text-xs mt-2 text-[var(--tape)]">التصويت محصور في المتعادلين فقط: {tiePlayers.map((p) => p.name).join("، ")}</p>
-                    )}
+                    <h3 className="font-kufi text-xl font-bold mb-1">{room.vote_no >= 2 ? "إعادة تصويت اللاعبين (كسر التعادل)" : "تصويت اللاعبين على المشتبه فيه"}</h3>
+                    <p className="text-sm text-[var(--mute)] mb-2">التصويت مفتوح في أي وقت، ومفيش عدّاد بيقفله. القائد يقدر يعتمد النتيجة وقت ما يقرر.</p>
+                    <p className="text-xs text-[var(--mute)] mt-1">الأصوات المسجلة: {voteSummary.vote_count || 0} / {voteSummary.eligible_count ?? players.filter((p) => !p.out && (room.temp_judge || p.user_id !== room.host)).length}</p>
+                    {voteSummary.my_target && <p className="text-sm text-[var(--ok)] font-bold mt-2">تم تسجيل صوتك.</p>}
+                    {room.tie_candidates?.length > 0 && <p className="text-xs mt-2 text-[var(--tape)]">التصويت محصور في المتعادلين فقط: {tiePlayers.map((p) => p.name).join("، ")}</p>}
                   </div>
                 )}
                 {room.status === "playing" && room.vote_status === "no_accusation" && room.round < room.max_rounds && room.temp_judge && (
@@ -1626,7 +1548,7 @@
                     {room.temp_judge ? `افتح التلميح والجولة ${room.round + 1}` : `افتح الجولة ${room.round + 1}`}
                   </ActionButton>
                 )}
-                {canLead && room.status === "playing" && room.vote_status === "voting" && voteRemaining === 0 && (
+                {canLead && room.status === "playing" && room.vote_status === "voting" && (
                   <ActionButton variant="primary" onClick={async () => { await rpcCall("resolve_vote", { p_code: roomCode }); refreshRoom(roomCode); }}>
                     اعتماد نتيجة التصويت
                   </ActionButton>
