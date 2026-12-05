@@ -778,7 +778,7 @@
         if (!c || !user) return;
 
         if (tickCountRef.current % 10 === 0) await syncServerTime();
-        if (tickCountRef.current % 3 === 0) sb.rpc("touch_room", { p_code: c });
+        await sb.rpc("touch_room", { p_code: c });
         tickCountRef.current++;
 
         const { data: r } = await sb.from("rooms").select("*").eq("code", c).maybeSingle();
@@ -941,7 +941,7 @@
 
       const isHost = Boolean(room && user && room.host === user.id);
       const isActingJudge = Boolean(room?.acting_judge && room.acting_judge === user?.id);
-      const isJudge = Boolean(isHost && room?.impeachment_status !== "passed");
+      const isJudge = Boolean(isHost && room?.status === "playing");
       const isLeader = Boolean(room?.temp_judge && room.temp_judge === user?.id);
       const canLead = Boolean(isJudge || isLeader);
       const canSeeMainTimer = Boolean(isHost || isActingJudge || isLeader);
@@ -949,7 +949,8 @@
       const keyword = room?.kind === "missing" ? "المسؤول عن الاختفاء" : "القاتل";
       const calcAge = (t) => Date.now() + timeOffset - new Date(t).getTime();
       const roomPaused = Boolean(room?.pause_started_at);
-      const hostOffline = Boolean(hostDisconnect?.role === "judge" && calcAge(hostDisconnect.disconnected_at) >= 60000 && !room?.temp_judge);
+      const hostOffline = Boolean(hostDisconnect?.role === "judge" && !room?.temp_judge);
+      const judgeTakeoverRemaining = hostOffline ? Math.max(0, 3 - Math.floor(Math.max(0, calcAge(hostDisconnect.disconnected_at)) / 1000)) : 3;
       const pauseRemaining = roomPaused ? Math.max(0, Math.ceil((new Date(room.pause_until).getTime() - (revealClock + timeOffset)) / 1000)) : 0;
       const gameClockNow = roomPaused && room?.pause_started_at ? new Date(room.pause_started_at).getTime() + timeOffset : revealClock + timeOffset;
       const activePlayersCount = players.filter((p) => !p.out).length || players.length || 1;
@@ -1422,7 +1423,7 @@
                     if (room.vote_status === "voting" && room.tie_candidates?.includes(pl.id)) statusParts.push("متعادل في التصويت");
                     if (room.vote_status === "voting" && voteCounts[pl.id]) statusParts.push(`${voteCounts[pl.id]} صوت`);
                     if (pl.away) statusParts.push("غادر");
-                    else if (pl.user_id !== user?.id && calcAge(pl.last_seen) > 60000) statusParts.push("غير متصل");
+                    else if (pl.user_id !== user?.id && calcAge(pl.last_seen) > 15000) statusParts.push("غير متصل");
                     if (isHost && room.status === "playing" && pl.char_name) {
                       statusParts.push(pl.opened ? "فتح ظرفه" : "لسه ما فتحش");
                     }
@@ -1449,7 +1450,7 @@
                         {/* Host Actions for Player */}
                         {(isHost || isActingJudge || (me && !me.out && room.status === "playing" && room.vote_status === "voting")) && (
                           <div className="col-span-full flex flex-wrap gap-2 mt-1">
-                            {isJudge && room.status === "playing" && room.round > room.judged && !pl.out && room.acting_judge !== pl.user_id && (
+                            {isJudge && room.status === "playing" && room.round > room.judged && room.impeachment_status !== "pending" && !pl.out && room.acting_judge !== pl.user_id && (
                               <ActionButton
                                 variant="sm"
                                 onClick={async () => {
@@ -1610,7 +1611,7 @@
                   </ActionButton>
                 )}
 
-                {isJudge && room.status === "playing" && room.impeachment_status !== "passed" && room.round > room.judged && (
+                {isJudge && room.status === "playing" && room.impeachment_status !== "pending" && room.round > room.judged && (
                   <p className="text-center font-semibold text-sm my-3 text-[var(--tape)]">
                     اسمع الحجج، وبعدها اختار المشتبه فيه واضغط «اتهم».
                   </p>
@@ -1671,15 +1672,27 @@
           {roomPaused && (
             <div className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-sm grid place-items-center p-5" role="dialog" aria-modal="true" aria-live="polite">
               <div className="w-full max-w-sm rounded-2xl border-2 border-[var(--tape)] bg-[var(--panel)] p-6 text-center shadow-2xl">
-                <div className="text-4xl mb-2">⏸</div>
-                <h2 className="font-kufi text-xl font-bold mb-2">الجولة متوقفة مؤقتًا</h2>
-                <p className="text-sm text-[var(--mute)] mb-3">{room.pause_user_name ? `بانتظار عودة ${room.pause_user_name}` : "بانتظار عودة اللاعب المنقطع"}</p>
-                <div className="font-kufi text-4xl font-bold dir-ltr text-[var(--tape)]">{formatTime(pauseRemaining)}</div>
-                <p className="text-xs text-[var(--mute)] mt-3">المؤقتات متوقفة ولن تُحتسب مدة الانقطاع من وقت الجولة.</p>
-                {hostOffline && !isHost && !isActingJudge && !isLeader && me && room.status === "playing" && (
-                  <ActionButton variant="primary" onClick={async () => { await rpcCall("claim_acting_judge", { p_code: roomCode }); refreshRoom(roomCode); }}>
-                    انتهت المهلة — استلم القيادة
-                  </ActionButton>
+                <div className="text-4xl mb-2">{hostOffline ? "⚖" : "⏸"}</div>
+                <h2 className="font-kufi text-xl font-bold mb-2">{hostOffline ? "القاضي غير متصل" : "الجولة متوقفة مؤقتًا"}</h2>
+                <p className="text-sm text-[var(--mute)] mb-3">{hostOffline ? "هننتظر 3 ثوانٍ لعودة القاضي، وبعدها يقدر أول لاعب مؤهل يستلم القيادة." : (room.pause_user_name ? `بانتظار عودة ${room.pause_user_name}` : "بانتظار عودة اللاعب المنقطع")}</p>
+                {hostOffline ? (
+                  <>
+                    <div className="font-kufi text-4xl font-bold dir-ltr text-[var(--tape)]">{judgeTakeoverRemaining > 0 ? judgeTakeoverRemaining : "✓"}</div>
+                    {judgeTakeoverRemaining > 0 ? (
+                      <p className="text-xs text-[var(--mute)] mt-3">زر استلام القيادة هيظهر بعد انتهاء العد التنازلي.</p>
+                    ) : (
+                      !isHost && !isActingJudge && !isLeader && me && room.status === "playing" && (
+                        <ActionButton variant="primary" onClick={async () => { await rpcCall("claim_acting_judge", { p_code: roomCode }); refreshRoom(roomCode); }}>
+                          استلم القيادة
+                        </ActionButton>
+                      )
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="font-kufi text-4xl font-bold dir-ltr text-[var(--tape)]">{formatTime(pauseRemaining)}</div>
+                    <p className="text-xs text-[var(--mute)] mt-3">المؤقتات متوقفة ولن تُحتسب مدة الانقطاع من وقت الجولة.</p>
+                  </>
                 )}
               </div>
             </div>
