@@ -783,10 +783,15 @@
         await sb.rpc("touch_room", { p_code: c });
         tickCountRef.current++;
 
-        const { data: r } = await sb.from("rooms").select("*").eq("code", c).maybeSingle();
+        const { data: r, error: roomLoadError } = await sb.from("rooms").select("*").eq("code", c).maybeSingle();
+        if (roomLoadError) {
+          showToast("تعذر تحميل بيانات الغرفة: " + roomLoadError.message);
+          return;
+        }
         if (!r) {
           setRoom(null);
           setView("join");
+          showToast("الغرفة غير موجودة أو انتهت صلاحيتها. راجع كود الغرفة وحاول مرة أخرى.");
           return;
         }
 
@@ -927,13 +932,47 @@
       }, []);
 
       const enterRoom = async (c) => {
-        const upper = c.toUpperCase();
+        const upper = String(c || "").trim().toUpperCase();
+        if (!upper) {
+          showToast("لم يتم استلام كود الغرفة. حاول إنشاء الغرفة مرة أخرى.");
+          return;
+        }
+
         store.set("mq_room", upper);
         setCard(null);
         setRevealData(null);
+        setPlayers([]);
+        setScores([]);
         tickCountRef.current = 0;
         setRoomCode(upper);
+
+        // Keep the room code in the URL so refresh/reopen returns to this room.
+        history.replaceState(null, "", `${location.pathname}?r=${encodeURIComponent(upper)}`);
+
+        const { data: roomData, error: roomError } = await sb
+          .from("rooms")
+          .select("*")
+          .eq("code", upper)
+          .maybeSingle();
+
+        if (roomError) {
+          showToast("تم إنشاء الغرفة، لكن تعذر تحميلها: " + roomError.message);
+          setView("join");
+          setCodeInput(upper);
+          return;
+        }
+        if (!roomData) {
+          showToast("تم إنشاء الغرفة، لكن لم تظهر في قائمة الغرف. أعد المحاولة أو ادخل بالكود: " + upper);
+          setView("join");
+          setCodeInput(upper);
+          return;
+        }
+
+        // Render the room immediately; the background refresh will load players and scores.
+        setRoom(roomData);
+        setView("room");
         await sb.rpc("touch_room", { p_code: upper });
+        refreshRoom(upper);
       };
 
       const handleNameChange = (val) => {
