@@ -674,13 +674,13 @@
       const [revealClock, setRevealClock] = useState(Date.now());
 
       useEffect(() => {
-        const hasTimedStage = room?.accusation_started_at || room?.vote_started_at || room?.impeachment_started_at || room?.leader_assigned_at || room?.coinflip_started_at || room?.pause_until;
+        const hasTimedStage = room?.accusation_started_at || room?.vote_started_at || room?.impeachment_started_at || room?.leader_assigned_at || room?.coinflip_started_at || room?.pause_until || room?.judge_change_started_at;
         if (!hasTimedStage) return;
         const tick = () => setRevealClock(Date.now());
         tick();
         const id = setInterval(tick, 100);
         return () => clearInterval(id);
-      }, [room?.accusation_started_at, room?.vote_started_at, room?.impeachment_started_at, room?.leader_assigned_at, room?.coinflip_started_at, room?.pause_until, room?.pause_started_at]);
+      }, [room?.accusation_started_at, room?.vote_started_at, room?.impeachment_started_at, room?.leader_assigned_at, room?.coinflip_started_at, room?.pause_until, room?.pause_started_at, room?.judge_change_started_at]);
 
       const mainRef = useRef(null);
       const logoRef = useRef(null);
@@ -943,7 +943,7 @@
 
       const isHost = Boolean(room && user && room.host === user.id);
       const isActingJudge = Boolean(room?.acting_judge && room.acting_judge === user?.id);
-      const isJudge = Boolean(isHost && room?.status === "playing");
+      const isJudge = Boolean(isHost && room?.status === "playing" && !room?.temp_judge && room?.judge_change_reason !== "left");
       const isLeader = Boolean(room?.temp_judge && room.temp_judge === user?.id);
       const canLead = Boolean(isJudge || isLeader);
       const canSeeMainTimer = Boolean(isHost || isActingJudge || isLeader);
@@ -1136,7 +1136,7 @@
             {/* ROOM VIEW */}
             {view === "room" && room && (
               <>
-                {me && room.status === "playing" && (
+                {me && !me.out && room.status === "playing" && (
                   <div className="gsap-card bg-[var(--panel)] border border-[var(--line)] rounded-2xl p-3 mb-4">
                     <div className="text-sm font-bold mb-2">صورتك الرمزية</div>
                     <div className="flex flex-wrap gap-2 justify-center">
@@ -1674,14 +1674,14 @@
                   <div className="impeachment-no"><b>{impeachmentSummary.no}</b><span>رافض</span></div>
                 </div>
                 <div className="flex flex-wrap justify-center gap-2 my-4">
-                  {(impeachmentSummary.voters || []).map((v) => (
+                  {(room.impeachment_status === "pending" ? impeachmentSummary.voters || [] : []).map((v) => (
                     <div key={v.user_id} className="flex flex-col items-center gap-1 min-w-[58px]" title={v.name || "لاعب"}>
                       <span className={"w-11 h-11 rounded-full grid place-items-center text-2xl border-2 " + (v.approve ? "border-emerald-400 bg-emerald-950/40" : "border-rose-400 bg-rose-950/40")}>{({detective:"🕵️",fox:"🦊",owl:"🦉",cat:"🐱",wolf:"🐺",rabbit:"🐰",panda:"🐼",tiger:"🐯",robot:"🤖",ghost:"👻",crown:"👑",mask:"🎭"})[v.avatar_key] || "🕵️"}</span>
                       <span className="text-[10px] text-slate-300 max-w-[64px] truncate">{v.name}</span>
                     </div>
                   ))}
                 </div>
-                {impeachmentSummary.my_vote == null ? (
+                {impeachmentSummary.my_vote == null || room.impeachment_status === "rejected" ? (
                   <div className="impeachment-actions">
                     <ActionButton variant="primary" className="!mt-0 !bg-emerald-700 !border-emerald-500" onClick={async () => { const result = await rpcCall("cast_impeachment_vote", { p_code: roomCode, p_approve: true }); if (result !== undefined) await refreshRoom(roomCode); }}>عزل القاضي</ActionButton>
                   </div>
