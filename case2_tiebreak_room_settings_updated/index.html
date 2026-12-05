@@ -755,17 +755,8 @@
         };
       }, []);
 
-      // A real page close/navigation is treated like pressing the explicit exit button.
-      // visibilitychange is intentionally NOT used: switching apps/tabs must not pause the game.
-      useEffect(() => {
-        if (!roomCode || !user || view !== "room") return;
-        const markPageExit = () => {
-          sb.rpc("leave_room", { p_code: roomCode });
-        };
-        window.addEventListener("pagehide", markPageExit);
-        return () => window.removeEventListener("pagehide", markPageExit);
-      }, [roomCode, user, view]);
-
+      // Backgrounding or closing the page is detected by the 60s heartbeat grace.
+      // Only the explicit exit button calls leave_room and exits immediately.
       const rpcCall = async (fnName, args = {}) => {
         const { data, error } = await sb.rpc(fnName, args);
         if (error) {
