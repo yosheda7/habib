@@ -1552,7 +1552,23 @@
                   </ActionButton>
                 )}
                 {canLead && room.status === "playing" && room.vote_status === "voting" && (
-                  <ActionButton variant="primary" onClick={async () => { await rpcCall("resolve_vote", { p_code: roomCode }); refreshRoom(roomCode); }}>
+                  <ActionButton
+                    variant="primary"
+                    onClick={async () => {
+                      const result = await rpcCall("resolve_vote", { p_code: roomCode });
+                      if (result === undefined) return;
+                      await refreshRoom(roomCode);
+                      if (result === "revote") {
+                        showToast("في تعادل؛ بدأ تصويت كسر التعادل بين المتعادلين فقط.");
+                      } else if (result === "accused") {
+                        showToast("تم اعتماد التصويت وإظهار نتيجة الاتهام للجميع.");
+                      } else if (result === "coinflip") {
+                        showToast("استمر التعادل؛ تم حسمه عشوائيًا وإظهار النتيجة.");
+                      } else if (result === "no_accusation") {
+                        showToast("لم يصوّت أي لاعب؛ لم يتم تسجيل اتهام.");
+                      }
+                    }}
+                  >
                     اعتماد نتيجة التصويت
                   </ActionButton>
                 )}
