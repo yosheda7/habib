@@ -1401,8 +1401,8 @@
                     if (room.temp_judge === pl.user_id) statusParts.push("القائد الحالي");
                     if (room.vote_status === "voting" && room.tie_candidates?.includes(pl.id)) statusParts.push("متعادل في التصويت");
                     if (room.vote_status === "voting" && voteCounts[pl.id]) statusParts.push(`${voteCounts[pl.id]} صوت`);
-                    if (pl.away) statusParts.push("غادر");
-                    else if (pl.user_id !== user?.id && calcAge(pl.last_seen) > 15000) statusParts.push("غير متصل");
+                    if (pl.away) statusParts.push("غير متصل");
+                    else if (pl.user_id !== user?.id && calcAge(pl.last_seen) > 60000) statusParts.push("غير متصل");
                     if (isHost && room.status === "playing" && pl.char_name) {
                       statusParts.push(pl.opened ? "فتح ظرفه" : "لسه ما فتحش");
                     }
