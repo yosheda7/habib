@@ -1136,6 +1136,25 @@
             {/* ROOM VIEW */}
             {view === "room" && room && (
               <>
+                {me && room.status === "playing" && (
+                  <div className="gsap-card bg-[var(--panel)] border border-[var(--line)] rounded-2xl p-3 mb-4">
+                    <div className="text-sm font-bold mb-2">صورتك الرمزية</div>
+                    <div className="flex flex-wrap gap-2 justify-center">
+                      {[
+                        ["detective","🕵️"],["fox","🦊"],["owl","🦉"],["cat","🐱"],["wolf","🐺"],["rabbit","🐰"],
+                        ["panda","🐼"],["tiger","🐯"],["robot","🤖"],["ghost","👻"],["crown","👑"],["mask","🎭"]
+                      ].map(([key,emoji]) => (
+                        <button key={key} type="button" aria-label={key} onClick={async () => {
+                          const ok = await rpcCall("set_player_avatar", { p_code: roomCode, p_avatar: key });
+                          if (ok) await refreshRoom(roomCode);
+                        }} className={"w-11 h-11 rounded-full text-2xl border-2 transition " + ((me.avatar_key || "detective") === key ? "border-[var(--tape)] bg-[var(--tape)]/20 scale-110" : "border-[var(--line)] bg-[var(--bg)]")}>
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Claim Judge Banner after the host's 3-second takeover pause */}
                 {!isHost && !isActingJudge && !isLeader && me && hostOffline && !roomPaused && room.status === "playing" && room.impeachment_status !== "passed" && (
                   <div className="gsap-card border-2 border-[var(--ink)] bg-[var(--panel)] rounded-2xl p-4 mb-4 shadow-md">
@@ -1404,7 +1423,7 @@
                     return (
                       <div key={pl.id} className="score-row grid grid-cols-[auto_1fr_auto] gap-3 items-center py-2.5 border-t border-[var(--line)]">
                         <span className={`w-10 h-10 rounded-full grid place-items-center font-kufi text-lg font-bold ${avatarBg}`}>
-                          {idx + 1}
+                          {({detective:"🕵️",fox:"🦊",owl:"🦉",cat:"🐱",wolf:"🐺",rabbit:"🐰",panda:"🐼",tiger:"🐯",robot:"🤖",ghost:"👻",crown:"👑",mask:"🎭"})[pl.avatar_key] || (idx + 1)}
                         </span>
                         <div>
                           <span className={`font-semibold ${pl.out ? "line-through text-[var(--mute)]" : ""}`}>
