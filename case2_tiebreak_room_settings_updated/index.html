@@ -1560,7 +1560,7 @@
                     اسمع الحجج، وبعدها اختار المشتبه فيه واضغط «اتهم».
                   </p>
                 )}
-                {canLead && room.status === "playing" && room.impeachment_status !== "pending" && room.round <= room.judged && room.round < room.max_rounds && room.vote_status !== "voting" && (
+                {canLead && room.status === "playing" && room.impeachment_status !== "pending" && room.round < room.max_rounds && (room.round <= room.judged || (isLeader && room.vote_status === "leader_ready")) && room.vote_status !== "voting" && (
                   <ActionButton
                     variant="primary"
                     onClick={async () => {
