@@ -1666,7 +1666,7 @@
                 <div className="impeachment-eyebrow">قرار مصيري · موافقة جميع اللاعبين</div>
                 <h2 className="impeachment-heading">عزل القاضي</h2>
                 <div className="impeachment-subject"><span>القاضي الحالي</span><b>{room.host_name}</b></div>
-                <p className="impeachment-rule">اضغط الزر للموافقة على عزل القاضي. لن يتم العزل إلا إذا وافق كل اللاعبين النشطين.</p>
+                <p className="impeachment-rule">اضغط الزر للموافقة على عزل القاضي. يلزم موافقة كل اللاعبين النشطين باستثناء القاضي نفسه.</p>
                 <div className="impeachment-progress-head"><span>تقدم التصويت</span><b>{impeachmentSummary.yes + impeachmentSummary.no} / {impeachmentSummary.eligible}</b></div>
                 <div className="impeachment-progress"><span style={{ width: `${impeachmentSummary.eligible ? Math.min(100, ((impeachmentSummary.yes + impeachmentSummary.no) / impeachmentSummary.eligible) * 100) : 0}%` }} /></div>
                 <div className="impeachment-tallies">
